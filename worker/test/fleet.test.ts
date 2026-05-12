@@ -147,6 +147,50 @@ describe("fleet lease identity and idle", () => {
     expect(found.lease.slug).toBe("blue-lobster");
   });
 
+  it("cleans up newly created provider machines when storing the lease fails", async () => {
+    class FailingLeasePutStorage extends MemoryStorage {
+      async put<T>(key: string, value: T): Promise<void> {
+        if (key.startsWith("lease:")) {
+          throw new Error("storage unavailable");
+        }
+        await super.put(key, value);
+      }
+    }
+
+    const storage = new FailingLeasePutStorage();
+    const deletedServers: string[] = [];
+    const fleet = testFleet(storage, {
+      hetzner: {
+        ...fakeProvider(),
+        async deleteServer(id: string) {
+          deletedServers.push(id);
+        },
+      },
+    });
+
+    const create = await fleet.fetch(
+      request("POST", "/v1/leases", {
+        headers: {
+          "x-crabbox-owner": "alice@example.com",
+          "x-crabbox-org": "example-org",
+        },
+        body: {
+          leaseID: "cbx_000000000005",
+          slug: "storage-failure",
+          provider: "hetzner",
+          class: "standard",
+          serverType: "cpx62",
+          ttlSeconds: 1200,
+          sshPublicKey: "ssh-ed25519 test",
+        },
+      }),
+    );
+
+    expect(create.status).toBe(500);
+    expect(storage.value<LeaseRecord>("lease:cbx_000000000005")).toBeUndefined();
+    expect(deletedServers).toEqual(["123"]);
+  });
+
   it("shares leases with explicit users or the owning org", async () => {
     const storage = new MemoryStorage();
     const fleet = testFleet(storage);
@@ -1256,6 +1300,42 @@ describe("fleet lease identity and idle", () => {
     expect(body).toContain("old-clam");
     expect(body).toContain("expired");
     expect(body).not.toContain("no leases visible");
+  });
+
+  it("retries expired lease deletion when the provider delete fails", async () => {
+    const storage = new MemoryStorage();
+    let deleteAttempts = 0;
+    const fleet = testFleet(storage, {
+      hetzner: {
+        ...fakeProvider(),
+        async deleteServer() {
+          deleteAttempts++;
+          if (deleteAttempts === 1) {
+            throw new Error("provider unavailable");
+          }
+        },
+      },
+    });
+    storage.seed(
+      "lease:cbx_000000000004",
+      testLease({
+        id: "cbx_000000000004",
+        keep: false,
+        expiresAt: "2026-05-01T00:00:00.000Z",
+      }),
+    );
+
+    await fleet.alarm();
+
+    expect(deleteAttempts).toBe(1);
+    expect(storage.value<LeaseRecord>("lease:cbx_000000000004")?.state).toBe("active");
+
+    await fleet.alarm();
+
+    const lease = storage.value<LeaseRecord>("lease:cbx_000000000004");
+    expect(deleteAttempts).toBe(2);
+    expect(lease?.state).toBe("expired");
+    expect(lease?.endedAt).toBeTruthy();
   });
 
   it("renders lease detail pages with run logs and stop controls", async () => {

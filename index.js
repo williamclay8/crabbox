@@ -4,6 +4,11 @@ const PLUGIN_ID = "crabbox";
 const DEFAULT_BINARY = "crabbox";
 const DEFAULT_MAX_OUTPUT_BYTES = 60_000;
 const DEFAULT_TIMEOUT_SECONDS = 30 * 60;
+const DEFAULT_HISTORY_LIMIT = 50;
+const MAX_HISTORY_LIMIT = 500;
+const DEFAULT_EVENTS_LIMIT = 500;
+const MAX_EVENTS_LIMIT = 500;
+const MAX_EVENT_AFTER = 1_000_000_000;
 
 const commandArraySchema = {
   type: "array",
@@ -35,6 +40,7 @@ function readConfig(api) {
     allowRun: readBoolean(raw, "allowRun", true),
     allowWarmup: readBoolean(raw, "allowWarmup", true),
     allowStop: readBoolean(raw, "allowStop", true),
+    allowInspect: readBoolean(raw, "allowInspect", true),
   };
 }
 
@@ -53,6 +59,17 @@ function readPositiveInteger(source, key, fallback) {
   return typeof value === "number" && Number.isFinite(value) && value > 0
     ? Math.floor(value)
     : fallback;
+}
+
+function readOptionalIntegerInRange(source, key, min, max) {
+  const value = source?.[key];
+  if (value === undefined) {
+    return undefined;
+  }
+  if (typeof value !== "number" || !Number.isFinite(value) || value < min || value > max) {
+    throw new Error(`${key} must be between ${min} and ${max}`);
+  }
+  return String(Math.floor(value));
 }
 
 function readStringArray(source, key) {
@@ -190,6 +207,12 @@ async function execute(config, args, params, signal) {
     timeoutSeconds,
   });
   return toolResult(formatResult(result), result);
+}
+
+function requireInspect(config, toolName) {
+  if (!config.allowInspect) {
+    throw new Error(`${toolName} is disabled by plugin config`);
+  }
 }
 
 function registerRun(api, config) {
@@ -345,6 +368,7 @@ function registerStatus(api, config) {
       },
     },
     async execute(_toolCallId, params, signal) {
+      requireInspect(config, "crabbox_status");
       const args = ["status", "--id", readString(params, "id")];
       maybePush(args, "--provider", readString(params, "provider"));
       maybePushBool(args, "--wait", params?.wait);
@@ -372,8 +396,209 @@ function registerList(api, config) {
       },
     },
     async execute(_toolCallId, params, signal) {
+      requireInspect(config, "crabbox_list");
       const args = ["list"];
       maybePush(args, "--provider", readString(params, "provider"));
+      maybePushBool(args, "--json", params?.json);
+      return execute(config, args, params, signal);
+    },
+  });
+}
+
+function registerHistory(api, config) {
+  api.registerTool({
+    name: "crabbox_history",
+    description: "List recorded Crabbox runs with optional read-only filters.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        lease: {
+          type: "string",
+          description: "Filter by lease ID.",
+        },
+        owner: {
+          type: "string",
+          description: "Filter by owner email.",
+        },
+        org: {
+          type: "string",
+          description: "Filter by organization.",
+        },
+        state: {
+          type: "string",
+          description: "Filter by recorded run state.",
+        },
+        limit: {
+          type: "number",
+          minimum: 1,
+          maximum: MAX_HISTORY_LIMIT,
+          default: DEFAULT_HISTORY_LIMIT,
+          description: "Maximum recorded runs to return.",
+        },
+        json: { type: "boolean" },
+        timeoutSeconds: {
+          type: "number",
+          description: "Local wrapper timeout for this Crabbox CLI invocation.",
+        },
+      },
+    },
+    async execute(_toolCallId, params, signal) {
+      requireInspect(config, "crabbox_history");
+      const args = ["history"];
+      maybePush(args, "--lease", readString(params, "lease"));
+      maybePush(args, "--owner", readString(params, "owner"));
+      maybePush(args, "--org", readString(params, "org"));
+      maybePush(args, "--state", readString(params, "state"));
+      maybePush(args, "--limit", readOptionalIntegerInRange(params, "limit", 1, MAX_HISTORY_LIMIT));
+      maybePushBool(args, "--json", params?.json);
+      return execute(config, args, params, signal);
+    },
+  });
+}
+
+function registerLogs(api, config) {
+  api.registerTool({
+    name: "crabbox_logs",
+    description: "Print retained logs for a recorded Crabbox run.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      required: ["id"],
+      properties: {
+        id: {
+          type: "string",
+          description: "Recorded Crabbox run ID.",
+        },
+        json: { type: "boolean" },
+        timeoutSeconds: {
+          type: "number",
+          description: "Local wrapper timeout for this Crabbox CLI invocation.",
+        },
+      },
+    },
+    async execute(_toolCallId, params, signal) {
+      requireInspect(config, "crabbox_logs");
+      const args = ["logs", "--id", readString(params, "id")];
+      maybePushBool(args, "--json", params?.json);
+      return execute(config, args, params, signal);
+    },
+  });
+}
+
+function registerEvents(api, config) {
+  api.registerTool({
+    name: "crabbox_events",
+    description: "Print recorded events for a Crabbox run.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      required: ["id"],
+      properties: {
+        id: {
+          type: "string",
+          description: "Recorded Crabbox run ID.",
+        },
+        after: {
+          type: "number",
+          minimum: 0,
+          maximum: MAX_EVENT_AFTER,
+          description: "Only show events after this sequence.",
+        },
+        limit: {
+          type: "number",
+          minimum: 1,
+          maximum: MAX_EVENTS_LIMIT,
+          default: DEFAULT_EVENTS_LIMIT,
+          description: "Maximum events to return.",
+        },
+        json: { type: "boolean" },
+        timeoutSeconds: {
+          type: "number",
+          description: "Local wrapper timeout for this Crabbox CLI invocation.",
+        },
+      },
+    },
+    async execute(_toolCallId, params, signal) {
+      requireInspect(config, "crabbox_events");
+      const args = ["events", "--id", readString(params, "id")];
+      maybePush(args, "--after", readOptionalIntegerInRange(params, "after", 0, MAX_EVENT_AFTER));
+      maybePush(args, "--limit", readOptionalIntegerInRange(params, "limit", 1, MAX_EVENTS_LIMIT));
+      maybePushBool(args, "--json", params?.json);
+      return execute(config, args, params, signal);
+    },
+  });
+}
+
+function registerResults(api, config) {
+  api.registerTool({
+    name: "crabbox_results",
+    description: "Show recorded test result summaries for a Crabbox run.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      required: ["id"],
+      properties: {
+        id: {
+          type: "string",
+          description: "Recorded Crabbox run ID.",
+        },
+        json: { type: "boolean" },
+        timeoutSeconds: {
+          type: "number",
+          description: "Local wrapper timeout for this Crabbox CLI invocation.",
+        },
+      },
+    },
+    async execute(_toolCallId, params, signal) {
+      requireInspect(config, "crabbox_results");
+      const args = ["results", "--id", readString(params, "id")];
+      maybePushBool(args, "--json", params?.json);
+      return execute(config, args, params, signal);
+    },
+  });
+}
+
+function registerUsage(api, config) {
+  api.registerTool({
+    name: "crabbox_usage",
+    description: "Show Crabbox cost and usage estimates by user, org, or fleet.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        scope: {
+          type: "string",
+          enum: ["user", "org", "all"],
+          default: "user",
+        },
+        user: {
+          type: "string",
+          description: "User email to filter usage.",
+        },
+        org: {
+          type: "string",
+          description: "Organization to filter usage.",
+        },
+        month: {
+          type: "string",
+          pattern: "^\\d{4}-\\d{2}$",
+          description: "Usage month in YYYY-MM format.",
+        },
+        json: { type: "boolean" },
+        timeoutSeconds: {
+          type: "number",
+          description: "Local wrapper timeout for this Crabbox CLI invocation.",
+        },
+      },
+    },
+    async execute(_toolCallId, params, signal) {
+      requireInspect(config, "crabbox_usage");
+      const args = ["usage"];
+      maybePush(args, "--scope", readString(params, "scope"));
+      maybePush(args, "--user", readString(params, "user"));
+      maybePush(args, "--org", readString(params, "org"));
+      maybePush(args, "--month", readString(params, "month"));
       maybePushBool(args, "--json", params?.json);
       return execute(config, args, params, signal);
     },
@@ -412,13 +637,18 @@ function registerStop(api, config) {
 export default {
   id: PLUGIN_ID,
   name: "Crabbox",
-  description: "Run Crabbox remote testbox checks from OpenClaw.",
+  description: "Run and inspect Crabbox remote testbox workflows.",
   register(api) {
     const config = readConfig(api);
     registerRun(api, config);
     registerWarmup(api, config);
     registerStatus(api, config);
     registerList(api, config);
+    registerHistory(api, config);
+    registerLogs(api, config);
+    registerEvents(api, config);
+    registerResults(api, config);
+    registerUsage(api, config);
     registerStop(api, config);
     api.logger?.info?.("Crabbox plugin registered");
   },

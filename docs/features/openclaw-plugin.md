@@ -4,7 +4,11 @@ Read when:
 
 - enabling Crabbox as a plugin inside OpenClaw;
 - changing the plugin tools, schema, or wrapper behavior;
-- understanding why some Crabbox surfaces are CLI-only and not plugin tools.
+- understanding which Crabbox surfaces are plugin tools versus CLI-only.
+
+This page is intentionally OpenClaw-specific. It documents a compatibility
+integration for users who load Crabbox through OpenClaw; the generic Crabbox
+workflow remains the CLI documented elsewhere.
 
 The Crabbox repository root is also a native OpenClaw plugin package. When
 OpenClaw loads the plugin, it exposes a small set of agent tools that shell
@@ -21,16 +25,10 @@ config schema:
 {
   "id": "crabbox",
   "name": "Crabbox",
-  "description": "Run Crabbox remote testbox checks from OpenClaw.",
+  "description": "Run and inspect Crabbox remote testbox workflows.",
   "activation": { "onStartup": true },
   "contracts": {
-    "tools": [
-      "crabbox_run",
-      "crabbox_warmup",
-      "crabbox_status",
-      "crabbox_list",
-      "crabbox_stop"
-    ]
+    "tools": ["crabbox_run", "crabbox_warmup", "crabbox_status", "..."]
   },
   "configSchema": { ... }
 }
@@ -43,11 +41,16 @@ refactor cannot silently change the agent-facing contract.
 ## Tools
 
 ```text
-crabbox_run      run a command on a leased remote box
-crabbox_warmup   acquire a warm box for repeated commands
-crabbox_status   query a lease's state
-crabbox_list     list visible leases for the current owner/org
-crabbox_stop     stop a lease and release its provider resources
+crabbox_run       run a command on a leased remote box
+crabbox_warmup    acquire a warm box for repeated commands
+crabbox_status    query a lease's state
+crabbox_list      list visible leases for the current owner/org
+crabbox_history   list recorded runs
+crabbox_events    page through recorded run events
+crabbox_logs      print retained logs for a recorded run
+crabbox_results   show recorded test result summaries
+crabbox_usage     show cost and usage estimates
+crabbox_stop      stop a lease and release its provider resources
 ```
 
 Each tool accepts an argv array of `string` plus an optional `env` object of
@@ -57,12 +60,12 @@ values.
 
 `crabbox_run`, `crabbox_warmup`, and `crabbox_stop` can be disabled per
 install by setting `allowRun`, `allowWarmup`, or `allowStop` to `false` in
-plugin config. `crabbox_status` and `crabbox_list` are read-only and always
-allowed.
+plugin config. Read-only inspection tools are gated together by
+`allowInspect`, which defaults to `true`.
 
 ## Config
 
-The plugin accepts only four config keys, all optional:
+The plugin accepts only these config keys, all optional:
 
 ```json
 {
@@ -71,7 +74,8 @@ The plugin accepts only four config keys, all optional:
   "timeoutSeconds": 1800,
   "allowRun": true,
   "allowWarmup": true,
-  "allowStop": true
+  "allowStop": true,
+  "allowInspect": true
 }
 ```
 
@@ -83,6 +87,7 @@ The plugin accepts only four config keys, all optional:
 | `allowRun` | true | Gate `crabbox_run`. |
 | `allowWarmup` | true | Gate `crabbox_warmup`. |
 | `allowStop` | true | Gate `crabbox_stop`. |
+| `allowInspect` | true | Gate read-only inspection tools such as `crabbox_history`, `crabbox_logs`, and `crabbox_usage`. |
 
 Crabbox config (broker URL, provider, token, profile, class) lives in the
 user/repo config files. The plugin does not duplicate those keys; it inherits
@@ -107,24 +112,17 @@ inner remote command.
 
 ## What Belongs In The CLI Instead
 
-History, log inspection, attach, results, usage, and admin operations are
-intentionally not plugin tools. They are best run from a shell-capable agent:
+Interactive attach, admin operations, and cleanup are intentionally not plugin
+tools. They are best run from a shell-capable agent:
 
 ```sh
-crabbox history --lease cbx_...
-crabbox events run_... --after 0 --limit 50
 crabbox attach run_...
-crabbox logs run_...
-crabbox results run_...
-crabbox usage --scope user
 crabbox admin leases --state active
 crabbox cleanup --dry-run
 ```
 
 Reasons for keeping these out of the plugin:
 
-- they often produce more output than `maxOutputBytes` can usefully capture;
-- agents tend to want raw logs they can grep, not trimmed model output;
 - admin tools are easier to gate at the shell level (env, allowlists) than
   through plugin config;
 - `crabbox attach` is interactive by design.

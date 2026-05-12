@@ -354,6 +354,12 @@ function standardHero(page, sectionName, editUrl) {
 }
 
 function landingHero(rootPrefix) {
+  const audiences = [
+    ["Maintainers", "Move slow local checks onto bigger boxes without changing the edit-save-run loop.", "getting-started.html"],
+    ["Coding agents", "Use durable run IDs, logs, screenshots, video, and JUnit summaries so remote work is reviewable.", "features/artifacts.html"],
+    ["Operators", "Centralize provider credentials, auth policy, spend caps, cleanup, images, and shared visibility.", "operations.html"],
+    ["Provider authors", "Add or audit a target backend while keeping the CLI contract stable for every runner.", "features/provider-authoring.html"],
+  ];
   const features = [
     ["Local loop, remote box", "Keep your editor and git workflow. Crabbox rsyncs your dirty checkout to a leased remote box and streams the run back."],
     ["Brokered, not BYO creds", "A Cloudflare Worker holds provider credentials and serializes lease state. Your CLI only carries a bearer token."],
@@ -364,14 +370,17 @@ function landingHero(rootPrefix) {
     ["Desktop in your browser", "<code>crabbox webvnc</code> streams a Linux, macOS, or Windows desktop into the browser. Drive UI tests, capture screenshots, hand the live session to a teammate - no VPN."],
     ["Proof for every run", "<code>crabbox artifacts collect</code> bundles screenshots, video, JUnit summaries, logs, and lease metadata. Drop it on a PR as before/after evidence instead of scraping log output."],
   ];
+  const audienceCards = audiences
+    .map(([title, body, href]) => `<a class="feature audience-card" href="${rootPrefix}${href}"><h3>${escapeHtml(title)}</h3><p>${escapeHtml(body)}</p></a>`)
+    .join("");
   const cards = features
     .map(([title, body]) => `<article class="feature"><h3>${escapeHtml(title)}</h3><p>${body}</p></article>`)
     .join("");
   return `<header class="hero hero-home">
         <div class="hero-text">
-          <p class="eyebrow">OpenClaw - remote testbox</p>
+          <p class="eyebrow">Remote execution for software teams</p>
           <h1>A short-lived box for every <em>run</em>.</h1>
-          <p class="lede">Crabbox gives maintainers and agents a fast local loop on shared cloud capacity: lease, sync, run, release. The CLI keeps the developer story simple; a Cloudflare-hosted broker keeps the fleet safe.</p>
+          <p class="lede">Crabbox gives maintainers, teams, and coding agents a fast local loop on shared remote capacity: lease, sync, run, release. The CLI keeps the developer story simple; a Cloudflare-hosted broker keeps the fleet safe.</p>
           <div class="cta">
             <a class="cta-primary" href="${rootPrefix}how-it-works.html">Read the overview</a>
             <a class="cta-secondary" href="https://github.com/openclaw/crabbox" rel="noopener">View on GitHub</a>
@@ -382,6 +391,13 @@ function landingHero(rootPrefix) {
 <span class="comment"># sync 184 files (1.2 MB)</span>
 <span class="comment"># tests passed in 47s - released</span></code></pre>
       </header>
+      <section class="audience-paths" aria-labelledby="audience-paths-heading">
+        <div class="section-heading">
+          <h2 id="audience-paths-heading">Choose your path</h2>
+          <p>Start with the docs that match the work in front of you.</p>
+        </div>
+        <div class="features">${audienceCards}</div>
+      </section>
       <section class="features" aria-label="Highlights">${cards}</section>`;
 }
 
@@ -470,6 +486,13 @@ main{min-width:0;padding:28px clamp(20px,4.5vw,60px) 72px;max-width:1180px;margi
 .feature h3{font-family:Fraunces,Georgia,serif;font-size:1.05rem;margin:0 0 6px;font-weight:600;letter-spacing:-.005em;line-height:1.2}
 .feature p{margin:0;color:#384744;font-size:.92rem;line-height:1.5}
 .feature code{font-size:.86em;background:#efe2d0;border:1px solid #e2d2bd;border-radius:5px;padding:.04em .3em}
+.audience-paths{margin-top:28px}
+.audience-paths .features{margin-top:14px}
+.section-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;border-top:1px solid var(--line);padding-top:22px}
+.section-heading h2{font-family:Fraunces,Georgia,serif;font-size:1.28rem;line-height:1.15;margin:0;font-weight:600}
+.section-heading p{margin:0;color:var(--muted);font-size:.94rem;line-height:1.45}
+.audience-card{display:block;color:var(--ink);text-decoration:none}
+.audience-card:hover{color:var(--ink)}
 
 /* layout: doc + toc */
 .doc-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:36px;margin-top:30px}

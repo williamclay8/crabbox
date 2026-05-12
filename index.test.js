@@ -39,11 +39,26 @@ function getTool(tools, name) {
   return tool;
 }
 
+function parsePayload(result) {
+  return JSON.parse(result.details.stdout);
+}
+
 test("registers the Crabbox tool surface", () => {
   const tools = registerWithConfig({});
   assert.deepEqual(
     tools.map((tool) => tool.name).sort(),
-    ["crabbox_list", "crabbox_run", "crabbox_status", "crabbox_stop", "crabbox_warmup"],
+    [
+      "crabbox_events",
+      "crabbox_history",
+      "crabbox_list",
+      "crabbox_logs",
+      "crabbox_results",
+      "crabbox_run",
+      "crabbox_status",
+      "crabbox_stop",
+      "crabbox_usage",
+      "crabbox_warmup",
+    ],
   );
 });
 
@@ -110,6 +125,134 @@ test("crabbox_status includes optional flags", async () => {
   ]);
 });
 
+test("crabbox_history passes bounded read-only filters", async () => {
+  const fake = createFakeCrabbox();
+  const tools = registerWithConfig({ binary: fake.file });
+  const result = await getTool(tools, "crabbox_history").execute("call-1", {
+    lease: "cbx_123",
+    owner: "alice@example.com",
+    org: "example-org",
+    state: "failed",
+    limit: 25,
+    json: true,
+  });
+  assert.deepEqual(parsePayload(result).argv, [
+    "history",
+    "--lease",
+    "cbx_123",
+    "--owner",
+    "alice@example.com",
+    "--org",
+    "example-org",
+    "--state",
+    "failed",
+    "--limit",
+    "25",
+    "--json",
+  ]);
+});
+
+test("crabbox_history rejects limits above the documented command maximum", async () => {
+  const fake = createFakeCrabbox();
+  const tools = registerWithConfig({ binary: fake.file });
+  await assert.rejects(
+    getTool(tools, "crabbox_history").execute("call-1", {
+      limit: 501,
+    }),
+    /limit must be between 1 and 500/,
+  );
+});
+
+test("crabbox_events passes run event paging flags", async () => {
+  const fake = createFakeCrabbox();
+  const tools = registerWithConfig({ binary: fake.file });
+  const result = await getTool(tools, "crabbox_events").execute("call-1", {
+    id: "run_123",
+    after: 4,
+    limit: 25,
+    json: true,
+  });
+  assert.deepEqual(parsePayload(result).argv, [
+    "events",
+    "--id",
+    "run_123",
+    "--after",
+    "4",
+    "--limit",
+    "25",
+    "--json",
+  ]);
+});
+
+test("crabbox_events rejects limits above the documented command maximum", async () => {
+  const fake = createFakeCrabbox();
+  const tools = registerWithConfig({ binary: fake.file });
+  await assert.rejects(
+    getTool(tools, "crabbox_events").execute("call-1", {
+      id: "run_123",
+      limit: 501,
+    }),
+    /limit must be between 1 and 500/,
+  );
+});
+
+test("crabbox_logs exposes formatted tool output", async () => {
+  const fake = createFakeCrabbox();
+  const tools = registerWithConfig({ binary: fake.file });
+  const result = await getTool(tools, "crabbox_logs").execute("call-1", {
+    id: "run_123",
+    json: true,
+  });
+  assert.deepEqual(parsePayload(result).argv, ["logs", "--id", "run_123", "--json"]);
+  assert.match(result.content[0].text, /^\$ .* logs --id run_123 --json/);
+  assert.match(result.content[0].text, /stdout:\n\{"argv":/);
+});
+
+test("crabbox_results passes run id and JSON flag", async () => {
+  const fake = createFakeCrabbox();
+  const tools = registerWithConfig({ binary: fake.file });
+  const result = await getTool(tools, "crabbox_results").execute("call-1", {
+    id: "run_123",
+    json: true,
+  });
+  assert.deepEqual(parsePayload(result).argv, ["results", "--id", "run_123", "--json"]);
+});
+
+test("crabbox_usage passes read-only usage filters", async () => {
+  const fake = createFakeCrabbox();
+  const tools = registerWithConfig({ binary: fake.file });
+  const result = await getTool(tools, "crabbox_usage").execute("call-1", {
+    scope: "org",
+    user: "alice@example.com",
+    org: "example-org",
+    month: "2026-05",
+    json: true,
+  });
+  assert.deepEqual(parsePayload(result).argv, [
+    "usage",
+    "--scope",
+    "org",
+    "--user",
+    "alice@example.com",
+    "--org",
+    "example-org",
+    "--month",
+    "2026-05",
+    "--json",
+  ]);
+});
+
+test("disabled inspect tools fail before invoking crabbox", async () => {
+  const fake = createFakeCrabbox();
+  const tools = registerWithConfig({ binary: fake.file, allowInspect: false });
+  await assert.rejects(
+    getTool(tools, "crabbox_history").execute("call-1", {
+      limit: 25,
+    }),
+    /disabled/,
+  );
+});
+
 test("disabled run tool fails before invoking crabbox", async () => {
   const fake = createFakeCrabbox();
   const tools = registerWithConfig({ binary: fake.file, allowRun: false });
@@ -120,4 +263,18 @@ test("disabled run tool fails before invoking crabbox", async () => {
     }),
     /disabled/,
   );
+});
+
+test("manifest declares the inspection tools and permission config", () => {
+  const manifest = JSON.parse(fs.readFileSync(new URL("./openclaw.plugin.json", import.meta.url), "utf8"));
+  assert.ok(manifest.contracts.tools.includes("crabbox_history"));
+  assert.ok(manifest.contracts.tools.includes("crabbox_events"));
+  assert.ok(manifest.contracts.tools.includes("crabbox_logs"));
+  assert.ok(manifest.contracts.tools.includes("crabbox_results"));
+  assert.ok(manifest.contracts.tools.includes("crabbox_usage"));
+  assert.deepEqual(manifest.configSchema.properties.allowInspect, {
+    type: "boolean",
+    description: "Allow read-only Crabbox inspection tools.",
+    default: true,
+  });
 });

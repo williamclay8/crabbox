@@ -974,7 +974,12 @@ export class FleetDurableObject implements DurableObject {
       record.region = server.region ?? config.gcpZone;
       record.providerProject = config.gcpProject;
     }
-    await this.putLease(record);
+    try {
+      await this.putLease(record);
+    } catch (error) {
+      await this.deleteLeaseServer(record).catch(() => undefined);
+      throw error;
+    }
     await this.scheduleAlarm();
     return json({ lease: record }, { status: 201 });
   }
@@ -2971,7 +2976,11 @@ export class FleetDurableObject implements DurableObject {
     );
     await Promise.all(
       expired.map(async (lease) => {
-        await this.deleteLeaseServer(lease).catch(() => undefined);
+        try {
+          await this.deleteLeaseServer(lease);
+        } catch {
+          return;
+        }
         const nowISO = new Date().toISOString();
         lease.state = "expired";
         lease.updatedAt = nowISO;

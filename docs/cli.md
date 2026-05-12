@@ -123,7 +123,7 @@ crabbox desktop launch --id blue-lobster --browser --url https://example.com --w
 crabbox desktop terminal --id blue-lobster --sixel --record terminal.mp4 -- ./scripts/visual-smoke.sh
 crabbox desktop proof --id blue-lobster --output artifacts/blue-lobster-proof -- ./scripts/visual-smoke.sh
 crabbox desktop doctor --id blue-lobster
-crabbox desktop paste --id blue-lobster --text "peter@example.com"
+crabbox desktop paste --id blue-lobster --text "alice@example.com"
 crabbox desktop key --id blue-lobster ctrl+l
 crabbox egress start --id blue-lobster --profile discord --daemon
 crabbox desktop launch --id blue-lobster --browser --url https://discord.com/login --egress discord --webvnc --open
@@ -135,7 +135,7 @@ crabbox screenshot --id blue-lobster --output desktop.png
 crabbox media preview --input desktop.mp4 --output desktop-preview.gif --trimmed-video-output desktop-change.mp4
 crabbox artifacts collect --id blue-lobster --all --output artifacts/blue-lobster
 crabbox artifacts publish --dir artifacts/blue-lobster --pr 123
-crabbox job run openclaw-wsl2
+crabbox job run test-live
 crabbox run --id blue-lobster --shell 'pnpm install --frozen-lockfile && pnpm test'
 crabbox stop blue-lobster
 ```
@@ -213,7 +213,7 @@ Inspect usage and estimated cost:
 
 ```sh
 crabbox usage
-crabbox usage --scope org --org openclaw
+crabbox usage --scope org --org example-org
 crabbox usage --scope all --json
 ```
 
@@ -265,7 +265,7 @@ crabbox admin delete cbx_abcdef123456 --force
 Trusted operator image controls:
 
 ```sh
-crabbox image create --id cbx_abcdef123456 --name openclaw-crabbox-20260501-1246 --wait
+crabbox image create --id cbx_abcdef123456 --name crabbox-runner-20260501-1246 --wait
 crabbox image promote ami-1234567890abcdef0
 ```
 
@@ -462,9 +462,9 @@ provider: ssh
 target: macos
 static:
   host: mac-studio.local
-  user: steipete
+  user: alice
   port: "22"
-  workRoot: /Users/steipete/crabbox
+  workRoot: /Users/alice/crabbox
 ```
 
 Static Windows target:
@@ -476,7 +476,7 @@ windows:
   mode: normal # normal or wsl2
 static:
   host: win-dev.local
-  user: Peter
+  user: alice
   port: "22"
   workRoot: C:\crabbox
 ```
@@ -567,7 +567,7 @@ Blacksmith Testbox config:
 ```yaml
 provider: blacksmith-testbox
 blacksmith:
-  org: openclaw
+  org: example-org
   workflow: .github/workflows/ci-check-testbox.yml
   job: test
   ref: main
@@ -754,7 +754,7 @@ Human output:
 ```text
 acquiring lease profile=project-check ttl=90m
 leased cbx_abcdef123456 slug=blue-lobster provider=aws server=i-0123 type=c7a.48xlarge ip=203.0.113.10 idle_timeout=30m0s expires=2026-05-01T17:30:00Z
-syncing 184 files -> /work/crabbox/cbx_abcdef123456/openclaw
+syncing 184 files -> /work/crabbox/cbx_abcdef123456/my-app
 running pnpm check:changed
 ...
 released cbx_abcdef123456

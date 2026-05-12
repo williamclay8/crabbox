@@ -6,11 +6,11 @@
 
 **Warm a box, sync the diff, run the suite.**
 
-Crabbox is an open-source agent workspace control plane for maintainers and AI
-agents. Lease fast managed cloud capacity, point at an existing SSH host, or use
-an agent sandbox provider, then sync your dirty checkout, run commands remotely,
-stream output, collect evidence, and release. Local edit-save-run loop,
-cloud-grade compute, agent-ready observability.
+Crabbox is an open-source remote execution and evidence layer for software
+teams, maintainers, and coding agents. Lease fast managed cloud capacity, point
+at an existing SSH host, or use an agent sandbox provider, then sync your dirty
+checkout, run commands remotely, stream output, collect evidence, and release.
+Local edit-save-run loop, cloud-grade compute, reviewable results.
 
 ```sh
 crabbox run -- pnpm test
@@ -86,6 +86,17 @@ crabbox stop blue-lobster
 
 Every lease has a stable `cbx_...` ID and a friendly crustacean slug (`blue-lobster`, `swift-hermit`, …). Either works wherever an `--id` is accepted.
 
+## Pick your path
+
+- **Maintainers and contributors:** start with `crabbox run`, warm boxes, GitHub
+  Actions hydration, and artifact collection for pull request evidence.
+- **Coding agents:** use one-shot or kept leases, durable run IDs, logs, events,
+  screenshots, videos, and JUnit summaries so remote work stays inspectable.
+- **Operators:** configure broker auth, provider credentials, spend caps,
+  cleanup, trusted images, and the browser portal.
+- **Provider authors:** use the provider docs and source map to add or audit a
+  target without changing the CLI loop.
+
 ## How it works
 
 ```text
@@ -124,11 +135,11 @@ For the full mental model, see [How Crabbox Works](docs/how-it-works.md). For th
 - **Trusted AWS images.** Operators can create AMIs from active brokered AWS leases and promote a known-good image as the coordinator default.
 - **Cost guardrails.** Per-lease and monthly spend caps. Live pricing from EC2 Spot history or Hetzner server-type prices, with static fallbacks. `crabbox usage` summarizes spend by user, org, provider, and type.
 - **GitHub Actions hydration.** `crabbox actions hydrate` registers a leased box as an ephemeral Actions runner, so the repo's own workflow installs runtimes, services, and secrets. Crabbox does not parse Actions YAML.
-- **Interactive desktop and browser leases.** `--browser` provisions Chrome or Chromium for headless automation, `--desktop` provisions visible UI with tunnel-only VNC takeover on managed Linux, AWS native Windows, and AWS EC2 Mac targets. `crabbox desktop doctor` checks session, VNC, input tooling, browser, ffmpeg, screen size, screenshot capture, and WebVNC portal state; `desktop click/paste/type/key` provide first-class input helpers so agents do not hand-roll brittle `xdotool` snippets. `desktop proof` launches a terminal smoke and captures metadata, screenshot, diagnostics, MP4, and a contact-sheet PNG in one bundle that can be published to a PR; MP4 capture is Linux/native Windows only for now. QA systems such as Mantis own scenario logic, screenshots, and PR evidence. Azure native Windows is SSH/sync/run only; use AWS for managed Windows desktop/WSL2 or `provider: ssh` for an existing Windows host.
+- **Interactive desktop and browser leases.** `--browser` provisions Chrome or Chromium for headless automation, `--desktop` provisions visible UI with tunnel-only VNC takeover on managed Linux, AWS native Windows, and AWS EC2 Mac targets. `crabbox desktop doctor` checks session, VNC, input tooling, browser, ffmpeg, screen size, screenshot capture, and WebVNC portal state; `desktop click/paste/type/key` provide first-class input helpers so agents do not hand-roll brittle `xdotool` snippets. `desktop proof` launches a terminal smoke and captures metadata, screenshot, diagnostics, MP4, and a contact-sheet PNG in one bundle that can be published to a PR; MP4 capture is Linux/native Windows only for now. External QA systems own scenario logic, screenshots, and PR evidence. Azure native Windows is SSH/sync/run only; use AWS for managed Windows desktop/WSL2 or `provider: ssh` for an existing Windows host.
 - **Authenticated web portal.** Browser login opens owner-scoped and explicitly shared lease/run views with searchable, paginated tables, muted external-runner rows, compact provider/OS/access icons, relative sortable times, recent run logs/events, WebVNC, code-server, and Linux lease/run telemetry charts. `crabbox share` can grant a lease to one user or the owning org, and the lease page exposes the same sharing controls for owners/managers. WebVNC is preferred for human demos because it preloads the VNC password; `webvnc status` reports local daemon, tunnel, target reachability, bridge/viewer state, recent events, URL/password, and native VNC fallback, while `webvnc reset` restarts only the selected lease's WebVNC/input stack. Admin sessions can also see non-owned runner leases behind `mine`/`system` filters.
 - **Agent workspace evidence.** History, logs, events, telemetry, JUnit summaries, screenshots, recordings, artifacts, and PR publishing make autonomous work reviewable instead of only ephemeral terminal output.
 - **Hardened coordinator auth.** GitHub browser login, owner-scoped leases, admin-only routes, optional GitHub team allowlists, Cloudflare Access JWT verification, and service-token support keep normal use and operator automation separate.
-- **OpenClaw plugin.** The repo root is a native OpenClaw plugin for box lifecycle operations: `crabbox_run`, `crabbox_warmup`, `crabbox_status`, `crabbox_list`, and `crabbox_stop`. Run inspection stays in the CLI and Crabbox skill.
+- **OpenClaw plugin.** The repo root is a native OpenClaw plugin for box lifecycle and read-only inspection operations: `crabbox_run`, `crabbox_warmup`, `crabbox_status`, `crabbox_list`, `crabbox_history`, `crabbox_events`, `crabbox_logs`, `crabbox_results`, `crabbox_usage`, and `crabbox_stop`.
 - **Operator surface.** `doctor`, `init`, `status`, `inspect`, `list`, `usage`, `history`, `logs`, `results`, `cache`, `admin`, `cleanup`, plus `--json` output where it matters. Brokered `doctor` checks provider secret readiness before users discover missing Worker config through a failed lease.
 
 ## Machine classes
@@ -211,7 +222,7 @@ Optional Blacksmith Testbox wrapper:
 ```yaml
 provider: blacksmith-testbox
 blacksmith:
-  org: openclaw
+  org: example-org
   workflow: .github/workflows/ci-check-testbox.yml
   job: test
   ref: main
@@ -301,16 +312,9 @@ windows:
   mode: normal # or wsl2
 static:
   host: win-dev.local
-  user: Peter
+  user: alice
   port: "22"
   workRoot: C:\crabbox
-```
-
-OpenClaw WSL2 test helper:
-
-```sh
-CRABBOX_LIVE=1 scripts/openclaw-wsl2-tests.sh
-CRABBOX_LIVE=1 CRABBOX_OPENCLAW_WSL2_ID=blue-lobster scripts/openclaw-wsl2-tests.sh
 ```
 
 Optional Tailscale reachability for managed Linux leases:
@@ -358,11 +362,11 @@ by Crabbox.
 
 The repo root is a native OpenClaw plugin package. Once installed, it exposes Crabbox as agent tools:
 
-- `crabbox_run`, `crabbox_warmup`, `crabbox_status`, `crabbox_list`, `crabbox_stop`
+- `crabbox_run`, `crabbox_warmup`, `crabbox_status`, `crabbox_list`, `crabbox_history`, `crabbox_events`, `crabbox_logs`, `crabbox_results`, `crabbox_usage`, `crabbox_stop`
 
 The plugin shells out to the configured `crabbox` binary, so local config, broker login, repo claims, and sync behavior stay owned by the CLI. Set `plugins.entries.crabbox.config.binary` if `crabbox` is not on `PATH`.
 
-Durable run inspection is intentionally CLI/skill-led instead of additional plugin tools: use `crabbox history`, `crabbox events --after --limit`, `crabbox attach`, `crabbox logs`, `crabbox results`, and `crabbox usage` from a shell-capable agent.
+Interactive attach, admin controls, and cleanup remain CLI-led. Use `crabbox attach`, `crabbox admin`, and `crabbox cleanup` from a shell-capable agent.
 
 ## Development
 
@@ -370,7 +374,7 @@ Durable run inspection is intentionally CLI/skill-led instead of additional plug
 # Go CLI
 go build -o bin/crabbox ./cmd/crabbox
 go test -race ./...
-scripts/check-go-coverage.sh 85.0
+scripts/check-go-coverage.sh 90.0
 
 # Cloudflare Worker
 # Use Node 22+ for local Worker checks; CI currently runs Node 24.
@@ -378,16 +382,19 @@ npm ci --prefix worker
 npm test --prefix worker
 npm run build --prefix worker
 
+# Root plugin
+npm run check
+
 # Docs
 npm run docs:check
 
 # Optional live smoke, when broker/provider credentials are available
-CRABBOX_LIVE=1 CRABBOX_LIVE_REPO=/path/to/openclaw scripts/live-smoke.sh
+CRABBOX_LIVE=1 CRABBOX_LIVE_REPO=/path/to/my-app scripts/live-smoke.sh
 # Add Blacksmith only for repos with a Testbox workflow.
 CRABBOX_LIVE=1 CRABBOX_LIVE_PROVIDERS=blacksmith-testbox scripts/live-smoke.sh
 ```
 
-CI runs the full gate (gofmt, vet, race tests, coverage threshold, docs link/build check, GoReleaser snapshot, Worker lint/typecheck/tests/build) on every push and PR. Tagged pushes matching `v*` publish Go archives via GoReleaser and bump the Homebrew formula at [openclaw/homebrew-tap](https://github.com/openclaw/homebrew-tap).
+CI runs the full gate (gofmt, vet, race tests, coverage threshold, root plugin checks, docs link/build check, GoReleaser snapshot, Worker lint/typecheck/tests/build) on every push and PR. Tagged pushes matching `v*` publish Go archives via GoReleaser and bump the Homebrew formula at [openclaw/homebrew-tap](https://github.com/openclaw/homebrew-tap).
 
 Worker deployment, required secrets, and DNS routing live in [docs/infrastructure.md](docs/infrastructure.md).
 

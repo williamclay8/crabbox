@@ -1,12 +1,23 @@
 {
   "id": "crabbox",
   "name": "Crabbox",
-  "description": "Run Crabbox remote testbox checks from OpenClaw.",
+  "description": "Run and inspect Crabbox remote testbox workflows.",
   "activation": {
     "onStartup": true
   },
   "contracts": {
-    "tools": ["crabbox_run", "crabbox_warmup", "crabbox_status", "crabbox_list", "crabbox_stop"]
+    "tools": [
+      "crabbox_run",
+      "crabbox_warmup",
+      "crabbox_status",
+      "crabbox_list",
+      "crabbox_history",
+      "crabbox_logs",
+      "crabbox_events",
+      "crabbox_results",
+      "crabbox_usage",
+      "crabbox_stop"
+    ]
   },
   "configSchema": {
     "type": "object",
@@ -40,6 +51,11 @@
       "allowStop": {
         "type": "boolean",
         "description": "Allow the crabbox_stop tool.",
+        "default": true
+      },
+      "allowInspect": {
+        "type": "boolean",
+        "description": "Allow read-only Crabbox inspection tools.",
         "default": true
       }
     }

@@ -8,6 +8,14 @@ Read when:
 - you are deciding where a behavior belongs;
 - you need the feature-level contract before changing code.
 
+## Audience paths
+
+- **Running checks:** [Configuration](configuration.md), [Jobs](jobs.md), [Sync](sync.md), [Actions hydration](actions-hydration.md), [Test results](test-results.md).
+- **Review evidence:** [Artifacts](artifacts.md), [Interactive desktop and VNC](interactive-desktop-vnc.md), [History and logs](history-logs.md), [Browser portal](portal.md).
+- **Fleet operations:** [Coordinator](coordinator.md), [Broker auth and routing](broker-auth-routing.md), [Cost and usage](cost-usage.md), [Lifecycle cleanup](lifecycle-cleanup.md), [Prebaked runner images](prebaked-images.md).
+- **Provider work:** [Providers](providers.md), [Capacity and fallback](capacity-fallback.md), [Authoring a provider](provider-authoring.md), [Provider backends](../provider-backends.md).
+- **Integrations and compatibility:** [Repository onboarding](repository-onboarding.md), [OpenClaw plugin](openclaw-plugin.md), [Source map](../source-map.md).
+
 ## Foundations
 
 - [Configuration](configuration.md): precedence, YAML schema, profiles, classes, env vars.
@@ -70,7 +78,7 @@ Read when:
 
 ## Integrations
 
-- [OpenClaw plugin](openclaw-plugin.md): agent tools that wrap the CLI.
+- [OpenClaw plugin](openclaw-plugin.md): compatibility agent tools that wrap the CLI for OpenClaw installs.
 - [Repository onboarding](repository-onboarding.md): `crabbox init`, repo config, workflow stub, and agent skill.
 - [Source map](../source-map.md): implementation files behind documented behavior.
 

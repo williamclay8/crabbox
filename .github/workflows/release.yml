@@ -53,6 +53,28 @@ jobs:
           echo "tag=$tag" >>"$GITHUB_OUTPUT"
           echo "version=${tag#v}" >>"$GITHUB_OUTPUT"
 
+      - name: Validate release notes
+        id: notes
+        env:
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          notes_file="${RUNNER_TEMP:-/tmp}/crabbox-release-notes.md"
+          notes="$(awk -v version="$RELEASE_VERSION" '
+            $1 == "##" && $2 == version { in_section = 1 }
+            in_section && $1 == "##" && $2 != version { exit }
+            in_section { print }
+          ' CHANGELOG.md)"
+          if [ -z "$notes" ]; then
+            echo "::error::CHANGELOG.md has no section for $RELEASE_VERSION"
+            exit 1
+          fi
+          if ! grep -q "^## $RELEASE_VERSION " <<<"$notes"; then
+            echo "::error::CHANGELOG.md section for $RELEASE_VERSION must include a release-note heading"
+            exit 1
+          fi
+          printf '%s\n' "$notes" >"$notes_file"
+          echo "path=$notes_file" >>"$GITHUB_OUTPUT"
+
       - name: Verify Homebrew tap token
         env:
           HOMEBREW_TAP_GITHUB_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
@@ -85,17 +107,13 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ steps.release.outputs.tag }}
           RELEASE_VERSION: ${{ steps.release.outputs.version }}
+          RELEASE_NOTES_FILE: ${{ steps.notes.outputs.path }}
         run: |
-          notes="$(awk -v version="$RELEASE_VERSION" '
-            $1 == "##" && $2 == version { in_section = 1 }
-            in_section && $1 == "##" && $2 != version { exit }
-            in_section { print }
-          ' CHANGELOG.md)"
-          if [ -z "$notes" ]; then
-            echo "::error::CHANGELOG.md has no section for $RELEASE_VERSION"
+          if [ ! -s "$RELEASE_NOTES_FILE" ]; then
+            echo "::error::validated release notes file is missing or empty"
             exit 1
           fi
-          gh release edit "$RELEASE_TAG" --notes "$notes"
+          gh release edit "$RELEASE_TAG" --notes-file "$RELEASE_NOTES_FILE"
           body="$(gh release view "$RELEASE_TAG" --json body --jq '.body')"
           if ! grep -q "^## $RELEASE_VERSION " <<<"$body"; then
             echo "::error::GitHub release $RELEASE_TAG does not contain the $RELEASE_VERSION changelog"

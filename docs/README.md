@@ -4,10 +4,10 @@
 
 ## What Crabbox is
 
-Crabbox is a shared agent workspace control plane for software maintainers and
-AI agents. The goal is to keep the local developer story unchanged - edit,
-save, run - while moving compute, tests, and review evidence onto owned or
-provider-backed remote capacity.
+Crabbox is a shared remote execution and evidence layer for software
+maintainers, teams, and coding agents. The goal is to keep the local developer
+story unchanged - edit, save, run - while moving compute, tests, and review
+evidence onto owned or provider-backed remote capacity.
 
 A `crabbox run` command leases a brokered cloud machine, reuses a static SSH
 host, or delegates to a sandbox provider, syncs your tracked and nonignored
@@ -15,6 +15,16 @@ local files, executes the command remotely, streams stdout and stderr back, and
 releases or unclaims the target. Behind the scenes a small Cloudflare-hosted
 broker owns cloud provider credentials, lease state, cleanup, usage, and cost
 guardrails so individual machines and CLIs never need to.
+
+## Choose your path
+
+Read by the job you are trying to do:
+
+- **Run remote checks from a laptop or agent:** [Getting started](getting-started.md), [CLI](cli.md), [Commands](commands/README.md), [Jobs](features/jobs.md), [Actions hydration](features/actions-hydration.md).
+- **Collect review evidence:** [Artifacts](features/artifacts.md), [Test results](features/test-results.md), [History and logs](features/history-logs.md), [Interactive desktop and VNC](features/interactive-desktop-vnc.md).
+- **Operate a shared fleet:** [Operations](operations.md), [Observability](observability.md), [Cost and usage](features/cost-usage.md), [Security](security.md), [Troubleshooting](troubleshooting.md).
+- **Add or evaluate a provider:** [Provider reference](providers/README.md), [Providers feature overview](features/providers.md), [Provider authoring](features/provider-authoring.md), [Provider backends](provider-backends.md).
+- **Understand integrations and compatibility:** [OpenClaw plugin](features/openclaw-plugin.md), [Repository onboarding](features/repository-onboarding.md), [Source Map](source-map.md).
 
 ## How it fits together
 
@@ -68,17 +78,25 @@ crabbox stop blue-lobster
 
 ## OpenClaw plugin
 
-The repository root is also a native OpenClaw plugin package. Once installed in OpenClaw, it exposes Crabbox operations as agent tools:
+The repository root is also a native OpenClaw plugin package. This is an
+integration-specific compatibility surface; normal Crabbox usage goes through
+the CLI. Once installed in OpenClaw, it exposes Crabbox operations as agent
+tools:
 
 - `crabbox_run`
 - `crabbox_warmup`
 - `crabbox_status`
 - `crabbox_list`
+- `crabbox_history`
+- `crabbox_events`
+- `crabbox_logs`
+- `crabbox_results`
+- `crabbox_usage`
 - `crabbox_stop`
 
 The plugin shells out to the configured `crabbox` binary with argv arrays, so local Crabbox config, broker login, repo claims, and sync behavior stay owned by the CLI. Configure `plugins.entries.crabbox.config.binary` if the binary is not on `PATH`.
 
-Run history and inspection are intentionally handled by the Crabbox CLI and repo skill, not extra plugin tools. Use `crabbox history`, `crabbox events --after --limit`, `crabbox attach`, `crabbox logs`, `crabbox results`, and `crabbox usage` from a shell-capable agent.
+Interactive attach, admin controls, and cleanup remain CLI-led. Use `crabbox attach`, `crabbox admin`, and `crabbox cleanup` from a shell-capable agent.
 
 ## Where to read next
 
